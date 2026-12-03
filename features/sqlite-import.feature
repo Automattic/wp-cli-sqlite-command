@@ -211,3 +211,17 @@ Feature: WP-CLI SQLite Import Command
       """
     And the SQLite database should contain a table named "wp_zz_parent"
     And the SQLite database should contain a table named "wp_aa_child"
+
+  @require-sqlite
+  Scenario: Report the database error when a statement fails
+    Given a SQL dump file named "test_import.sql" with content:
+      """
+      INSERT INTO missing_table (name) VALUES ('Test Name');
+      """
+    When I try `wp sqlite --enable-ast-driver import test_import.sql`
+    Then STDERR should contain:
+      """
+      Error: Could not execute statement: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'missing_table' doesn't exist
+      INSERT INTO missing_table (name) VALUES ('Test Name')
+      """
+    And the return code should be 1

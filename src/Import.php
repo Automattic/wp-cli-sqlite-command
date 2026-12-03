@@ -111,9 +111,9 @@ class Import {
 						// It's not an encoding issue, so rethrow the exception.
 						throw $e;
 					}
-				} catch ( Exception $e ) {
-					WP_CLI::error( 'Could not execute statement: ' . $statement );
-					echo $e->getMessage();
+				} catch ( Exception $retry_exception ) {
+					// Report the original error: the retry's only says the conversion didn't help.
+					WP_CLI::error( 'Could not execute statement: ' . $e->getMessage() . PHP_EOL . $statement );
 				}
 			}
 		}
