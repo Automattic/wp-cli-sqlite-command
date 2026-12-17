@@ -87,9 +87,11 @@ class Export {
 		$include_tables = $this->get_include_tables();
 		$exclude_tables = $this->get_exclude_tables();
 
-		// Like mysqldump: tables are written in SHOW TABLES order, so a foreign key can reference
-		// a table created later in the dump, and WordPress tables use zero dates that strict
-		// SQL modes reject.
+		// MySQL interprets TIMESTAMP literals in the session time zone. Use UTC like mysqldump.
+		fwrite( $handle, "SET @OLD_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00';" . PHP_EOL );
+
+		// WordPress tables use zero dates that strict SQL modes reject, and a foreign key
+		// can reference a table created later in the dump.
 		fwrite( $handle, "SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO';" . PHP_EOL );
 		fwrite( $handle, 'SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0;' . PHP_EOL . PHP_EOL );
 
@@ -119,7 +121,8 @@ class Export {
 		// Jetpack Backup's restore, run the statements over several connections, where the saved
 		// variable is NULL and MySQL refuses to set it.
 		fwrite( $handle, 'SET FOREIGN_KEY_CHECKS=COALESCE(@OLD_FOREIGN_KEY_CHECKS, @@FOREIGN_KEY_CHECKS);' . PHP_EOL );
-		fwrite( $handle, 'SET SQL_MODE=COALESCE(@OLD_SQL_MODE, @@SQL_MODE);' . PHP_EOL . PHP_EOL );
+		fwrite( $handle, 'SET SQL_MODE=COALESCE(@OLD_SQL_MODE, @@SQL_MODE);' . PHP_EOL );
+		fwrite( $handle, 'SET TIME_ZONE=COALESCE(@OLD_TIME_ZONE, @@TIME_ZONE);' . PHP_EOL . PHP_EOL );
 		fwrite( $handle, sprintf( '-- Dump completed on %s', gmdate( 'c' ) ) . PHP_EOL );
 	}
 
