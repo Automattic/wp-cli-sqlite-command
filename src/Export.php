@@ -211,8 +211,8 @@ class Export {
 		$quoted_table_name = $this->quote_identifier( $table_name );
 		$stmt              = $this->get_sqlite_pdo()->query( 'SELECT * FROM ' . $quoted_table_name );
 		// phpcs:ignore
-		while ( $row = $stmt->fetch( PDO::FETCH_ASSOC, PDO::FETCH_ORI_NEXT ) ) {
-			yield sprintf( 'INSERT INTO %1s VALUES (%2s);', $quoted_table_name, $this->escape_values( $row ) );
+		while ( $row = $stmt->fetch( PDO::FETCH_NUM, PDO::FETCH_ORI_NEXT ) ) {
+			yield sprintf( 'INSERT INTO %1s VALUES (%2s);', $quoted_table_name, $this->escape_values( $row, $stmt ) );
 		}
 	}
 
@@ -257,18 +257,20 @@ class Export {
 	}
 
 	/**
-	 * Escape values for insert statement
+	 * Escape an INSERT row using each value's native SQLite type.
 	 *
-	 * @param $values
+	 * @param array         $values Current row in column order.
+	 * @param \PDOStatement $stmt   Statement providing column metadata for the current row.
 	 *
 	 * @return string
 	 */
-	protected function escape_values( $values ) {
+	protected function escape_values( $values, $stmt ) {
 		$escaped_values = [];
-		foreach ( $values as $value ) {
+		// PDO can return both integers and digit-only text as strings.
+		foreach ( $values as $index => $value ) {
 			if ( is_null( $value ) ) {
 				$escaped_values[] = 'NULL';
-			} elseif ( ctype_digit( $value ) ) {
+			} elseif ( 'integer' === $stmt->getColumnMeta( $index )['native_type'] ) {
 				$escaped_values[] = $value;
 			} else {
 				// Quote the values and escape encode the newlines so the insert statement appears on a single line.
