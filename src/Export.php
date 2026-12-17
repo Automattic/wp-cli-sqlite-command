@@ -22,6 +22,9 @@ class Export {
 	public function __construct() {
 		SQLiteDatabaseIntegrationLoader::load_plugin();
 		$this->driver = SQLiteDriverFactory::create_driver();
+
+		// Keep SQLite integers distinct from digit-only text such as postal codes.
+		$this->get_sqlite_pdo()->setAttribute( PDO::ATTR_STRINGIFY_FETCHES, false );
 	}
 
 	/**
@@ -268,7 +271,7 @@ class Export {
 		foreach ( $values as $value ) {
 			if ( is_null( $value ) ) {
 				$escaped_values[] = 'NULL';
-			} elseif ( ctype_digit( $value ) ) {
+			} elseif ( is_int( $value ) ) {
 				$escaped_values[] = $value;
 			} else {
 				// Quote the values and escape encode the newlines so the insert statement appears on a single line.
