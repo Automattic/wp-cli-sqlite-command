@@ -22,9 +22,6 @@ class Export {
 	public function __construct() {
 		SQLiteDatabaseIntegrationLoader::load_plugin();
 		$this->driver = SQLiteDriverFactory::create_driver();
-
-		// Keep SQLite integers distinct from digit-only text such as postal codes.
-		$this->get_sqlite_pdo()->setAttribute( PDO::ATTR_STRINGIFY_FETCHES, false );
 	}
 
 	/**
@@ -260,23 +257,20 @@ class Export {
 	}
 
 	/**
-	 * Escape values for insert statement
+	 * Escape an INSERT row using each value's native SQLite type.
 	 *
 	 * @param array         $values Current row in column order.
-	 * @param \PDOStatement $stmt   SQLite statement positioned on the current row.
+	 * @param \PDOStatement $stmt   Statement providing column metadata for the current row.
 	 *
 	 * @return string
 	 */
 	protected function escape_values( $values, $stmt ) {
 		$escaped_values = [];
+		// PDO can return both integers and digit-only text as strings.
 		foreach ( $values as $index => $value ) {
 			if ( is_null( $value ) ) {
 				$escaped_values[] = 'NULL';
-			} elseif (
-				is_int( $value ) ||
-				// Before PHP 8.1, PDO SQLite fetches integers as strings even with stringification off.
-				( PHP_VERSION_ID < 80100 && 'integer' === $stmt->getColumnMeta( $index )['native_type'] )
-			) {
+			} elseif ( 'integer' === $stmt->getColumnMeta( $index )['native_type'] ) {
 				$escaped_values[] = $value;
 			} else {
 				// Quote the values and escape encode the newlines so the insert statement appears on a single line.
