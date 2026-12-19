@@ -135,6 +135,25 @@ Feature: WP-CLI SQLite Export Command
       """
 
   @require-sqlite
+  Scenario: Export preserves leading zeros in digit-only text
+    Given a SQL dump file named "identifiers.sql" with content:
+      """
+      CREATE TABLE wp_identifiers (id INTEGER PRIMARY KEY, sku TEXT, postcode TEXT, phone TEXT, code TEXT, stock_delta INTEGER);
+      INSERT INTO wp_identifiers VALUES (1, '04401', '01535', '07793544008', '123', 0);
+      INSERT INTO wp_identifiers VALUES (2, '007', '00000', NULL, '-7', -7);
+      """
+    And I run `wp sqlite --enable-ast-driver import identifiers.sql`
+    When I run `wp sqlite --enable-ast-driver export exported.sql --tables=wp_identifiers`
+    Then the file "exported.sql" should contain:
+      """
+      INSERT INTO `wp_identifiers` VALUES (1,'04401','01535','07793544008','123',0);
+      """
+    And the file "exported.sql" should contain:
+      """
+      INSERT INTO `wp_identifiers` VALUES (2,'007','00000',NULL,'-7',-7);
+      """
+
+  @require-sqlite
   Scenario: Export should quote table names containing backticks
     Given the SQLite database contains a table with a backtick in its name
     When I run `wp sqlite --enable-ast-driver export test_export_identifier.sql`
