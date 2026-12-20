@@ -222,6 +222,17 @@ Feature: WP-CLI SQLite Export Command
     And the SQL string escape bytes should be preserved
 
   @require-sqlite
+  Scenario: Export loads TIMESTAMP values in UTC and restores the session time zone
+    Given a SQL dump file named "customers.sql" with content:
+      """
+      CREATE TABLE wp_wc_customer_lookup (customer_id INTEGER PRIMARY KEY, date_registered TIMESTAMP NULL, date_last_active TIMESTAMP NULL);
+      INSERT INTO wp_wc_customer_lookup VALUES (1, '2025-01-02 12:00:00', NULL);
+      """
+    And I run `wp sqlite --enable-ast-driver import customers.sql`
+    When I run `wp sqlite --enable-ast-driver export - --tables=wp_wc_customer_lookup`
+    Then STDOUT should match /SET @OLD_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='\+00:00';.+INSERT INTO `wp_wc_customer_lookup` VALUES \(1,'2025-01-02 12:00:00',NULL\);.+SET TIME_ZONE=COALESCE\(@OLD_TIME_ZONE, @@TIME_ZONE\);/s
+
+  @require-sqlite
   Scenario: Export should load into MySQL in any table order, like mysqldump
     Given a SQL dump file named "test_fk_source.sql" with content:
       """
@@ -241,7 +252,9 @@ Feature: WP-CLI SQLite Export Command
       CONSTRAINT `fk_parent` FOREIGN KEY (`parent_id`) REFERENCES `wp_zz_parent` (`id`)
       """
     When I run `cat test_fk_export.sql`
-    Then STDOUT should match /^SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO';\s+SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0;\s+--\s+-- Table structure for table `wp_aa_child`.+-- Table structure for table `wp_zz_parent`.+SET FOREIGN_KEY_CHECKS=COALESCE\(@OLD_FOREIGN_KEY_CHECKS, @@FOREIGN_KEY_CHECKS\);\s+SET SQL_MODE=COALESCE\(@OLD_SQL_MODE, @@SQL_MODE\);\s+-- Dump completed on \S+\n$/s
+    Then STDOUT should match /^SET @OLD_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='\+00:00';\s+SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO';\s+SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0;\s+--\s+-- Table structure for table `wp_aa_child`/
+    And STDOUT should match /-- Table structure for table `wp_aa_child`.+-- Table structure for table `wp_zz_parent`/s
+    And STDOUT should match /SET FOREIGN_KEY_CHECKS=COALESCE\(@OLD_FOREIGN_KEY_CHECKS, @@FOREIGN_KEY_CHECKS\);\s+SET SQL_MODE=COALESCE\(@OLD_SQL_MODE, @@SQL_MODE\);\s+SET TIME_ZONE=COALESCE\(@OLD_TIME_ZONE, @@TIME_ZONE\);\s+-- Dump completed on \S+\n$/
 
     When I run `wp --exec="define( 'DB_PATH', getcwd() . '/test_fk_reimport.sqlite' );" sqlite --enable-ast-driver import test_fk_export.sql`
     Then STDOUT should contain:
