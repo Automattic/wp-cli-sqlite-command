@@ -148,7 +148,7 @@ class Import {
 					// Handle escaped characters.
 					// A characters is escaped only when the number of preceding backslashes
 					// is odd - "\" is an escape sequence, "\\" is an escaped backslash.
-					if ( 1 === $slashes % 2 ) {
+					if ( null !== $starting_quote && 1 === $slashes % 2 ) {
 						$buffer .= $ch;
 						continue;
 					}

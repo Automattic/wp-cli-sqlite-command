@@ -101,6 +101,7 @@ Feature: WP-CLI SQLite Import Command
         on multiple lines */ INSERT INTO test_table (name) VALUES ('three');
       INSERT INTO test_table (name) VALUES ('fo -- this looks like a comment ur');
       INSERT INTO test_table (name) VALUES ('fi/* this looks like a comment */ve');
+      /*!50717 SET @a = IF (1, 'SELECT \'x\'', 'SELECT 0') */;
       """
     When I run `wp sqlite --enable-ast-driver import test_import.sql`
     Then STDOUT should contain:
